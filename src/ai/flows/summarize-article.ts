@@ -777,8 +777,24 @@ function getParagraphFallback(html: string): string {
   return paragraphs.join('\n\n');
 }
 
+function removePageChrome(html: string): string {
+  return html
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, ' ')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, ' ')
+    .replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript\s*>/gi, ' ')
+    .replace(/<svg\b[^>]*>[\s\S]*?<\/svg\s*>/gi, ' ')
+    .replace(/<iframe\b[^>]*>[\s\S]*?<\/iframe\s*>/gi, ' ')
+    .replace(/<template\b[^>]*>[\s\S]*?<\/template\s*>/gi, ' ')
+    .replace(/<(nav|header|footer|aside|form)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ');
+}
+
 function extractMainArticleText(html: string): string {
-  const candidates = getArticleCandidates(html);
+  // Remove scripts and common page chrome before structural candidate scoring.
+  // This prevents tag-like text inside scripts from confusing the lightweight
+  // matching routine and reduces navigation/sidebar text in candidate blocks.
+  const structuralHtml = removePageChrome(html);
+  const candidates = getArticleCandidates(structuralHtml);
   let bestText = '';
   let bestScore = Number.NEGATIVE_INFINITY;
 
@@ -795,12 +811,12 @@ function extractMainArticleText(html: string): string {
   }
 
   if (bestText.length < MIN_ARTICLE_CHARACTERS) {
-    bestText = getParagraphFallback(html);
+    bestText = getParagraphFallback(structuralHtml);
   }
 
   if (bestText.length < MIN_ARTICLE_CHARACTERS) {
-    const bodyMatch = html.match(/<body\b[^>]*>([\s\S]*?)<\/body\s*>/i);
-    bestText = stripTags(bodyMatch?.[1] ?? html);
+    const bodyMatch = structuralHtml.match(/<body\b[^>]*>([\s\S]*?)<\/body\s*>/i);
+    bestText = stripTags(bodyMatch?.[1] ?? structuralHtml);
   }
 
   if (bestText.length < MIN_ARTICLE_CHARACTERS) {
