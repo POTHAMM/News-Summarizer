@@ -1,0 +1,83 @@
+{
+  "version": "1.0",
+  "title": "NewsDigest Source-Grounding Evaluation Set",
+  "description": "A compact, manually selected set of public science, climate, infrastructure, and technology news articles for reviewing extraction and source-linked summaries.",
+  "annotationProvenance": "Reference facts were AI-assisted paraphrases prepared from the linked publisher pages for initial evaluation scaffolding. They have not been independently human-validated. Do not describe this set as human-reviewed or use it as a validated factual-accuracy benchmark.",
+  "cases": [
+    {
+      "id": "nasa-prithvi-weather-climate-2024",
+      "category": "AI and climate science",
+      "publisher": "NASA Science",
+      "title": "NASA, IBM Research to Release New AI Model for Weather, Climate",
+      "publishedAt": "2024-05-22",
+      "sourceUrl": "https://science.nasa.gov/open-science/ai-model-weather-climate/",
+      "referenceFacts": [
+        "NASA and IBM Research developed the Prithvi-weather-climate foundational model for weather and climate applications.",
+        "The model uses NASA MERRA-2 data as its training data foundation.",
+        "The model is intended to support higher-resolution regional and local weather and climate modelling.",
+        "NASA and IBM announced the model's open-source release on Hugging Face on September 23, 2024."
+      ]
+    },
+    {
+      "id": "ap-nasa-pace-satellite-2024",
+      "category": "Space and Earth observation",
+      "publisher": "Associated Press",
+      "title": "NASA climate satellite blasts off to survey oceans and atmosphere of a warming Earth",
+      "publishedAt": "2024-02-08",
+      "sourceUrl": "https://apnews.com/article/b9f5e8874e56f6166aa88ddc5689ff47",
+      "referenceFacts": [
+        "NASA's PACE satellite launched aboard a SpaceX Falcon rocket in February 2024.",
+        "The mission was designed to study ocean biology and atmospheric particles for at least three years.",
+        "Two instruments scan the globe daily, while a third instrument makes monthly measurements.",
+        "PACE's instruments can distinguish around 200 colours, compared with seven or eight available to current Earth-observing satellites described in the article.",
+        "The observations are intended to improve severe-weather forecasts and predictions of harmful algal blooms."
+      ]
+    },
+    {
+      "id": "noaa-united-airborne-measurements-2024",
+      "category": "Climate monitoring",
+      "publisher": "National Oceanic and Atmospheric Administration",
+      "title": "NOAA and United Airlines partner to measure greenhouse gases, pollutants with high-tech flight instruments",
+      "publishedAt": "2024-07-23",
+      "sourceUrl": "https://www.noaa.gov/news-release/noaa-and-united-airlines-partner-to-measure-greenhouse-gases-pollutants",
+      "referenceFacts": [
+        "NOAA and United Airlines announced an agreement to equip a Boeing 737 with instruments for measuring greenhouse gases and pollutants.",
+        "The multi-year effort is intended as a test for a potentially larger network of instrument-equipped commercial aircraft.",
+        "The proposed observations include carbon dioxide, methane, other greenhouse gases, and water vapour over metropolitan areas.",
+        "NOAA's Global Monitoring Laboratory operates a worldwide network of 60 sampling sites and also uses 14 regular US flight routes for airborne sampling.",
+        "Direct airborne measurements help validate satellite observations of atmospheric composition."
+      ]
+    },
+    {
+      "id": "reuters-ai-digital-twins-cities-2024",
+      "category": "AI and urban infrastructure",
+      "publisher": "Reuters",
+      "title": "How AI is arming cities in the battle for climate resilience",
+      "publishedAt": "2024-05-23",
+      "sourceUrl": "https://www.reuters.com/sustainability/climate-energy/how-ai-is-arming-cities-battle-climate-resilience-2024-05-23/",
+      "referenceFacts": [
+        "Urban digital twins are virtual representations of physical city systems updated with data from sensors, drones, satellites, vehicles, and infrastructure.",
+        "ABI Research estimated that more than 500 cities could be using some form of digital-twin technology by 2025.",
+        "The article reports an estimate that connected infrastructure digital twins could help cities save 280 billion US dollars by 2030.",
+        "Examples include Amsterdam's energy-grid optimisation, Lisbon's flood modelling, and Pretoria's waste-collection planning.",
+        "The article identifies stakeholder coordination, privacy, data governance, and public trust as important implementation challenges.",
+        "The Portland and Toronto examples show how disputes about data use, transparency, and privacy can derail urban technology projects."
+      ]
+    },
+    {
+      "id": "wef-space-technology-everyday-2024",
+      "category": "Space economy and everyday technology",
+      "publisher": "World Economic Forum",
+      "title": "Space technology has a profound effect on our daily lives, says this expert. Here's how",
+      "publishedAt": "2024-09-27",
+      "updatedAt": "2026-01-06",
+      "sourceUrl": "https://www.weforum.org/stories/emerging-technologies/4-surprising-ways-space-technology-shapes-our-everyday",
+      "referenceFacts": [
+        "Space technology supports everyday services including weather forecasting, climate monitoring, navigation, and telecommunications.",
+        "The World Economic Forum article cites a projection that the global space economy could grow from 630 billion US dollars in 2023 to 1.8 trillion US dollars by 2035.",
+        "The article presents the space economy projection as coming from a World Economic Forum report developed with McKinsey & Company.",
+        "The article includes commentary from Dr Alice Bunn about the practical effects of space technology beyond exploration."
+      ]
+    }
+  ]
+}
