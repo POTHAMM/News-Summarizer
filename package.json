@@ -10,7 +10,7 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "evaluate:summaries": "node scripts/evaluate-summaries.mjs evaluation/results.json"
+    "evaluate:summaries": "node scripts/evaluate-summaries.mjs"
   },
   "dependencies": {
     "@genkit-ai/googleai": "^1.0.4",
