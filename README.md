@@ -1,50 +1,74 @@
 # NewsDigest
 
-**NewsDigest** is a small AI-assisted news article summarizer. A user supplies an article URL, the application retrieves the page from the server-side Genkit flow, asks Google Gemini to produce a concise set of key points, and displays the result with a copy-to-clipboard action.
+**NewsDigest** is an AI-assisted news article intelligence prototype. A user supplies a public article URL, the application securely retrieves the page, extracts its main content and publisher metadata, and asks Google Gemini to return source-linked factual takeaways separately from AI-generated contextual interpretation.
 
 > **Project status:** Educational prototype. The server-side fetch now includes destination validation, DNS pinning, redirect revalidation, timeouts, and response-size limits. These controls still need dedicated security tests and independent review before the application is exposed as a public URL-fetching service.
 
 ## Features implemented
 
-- **Article URL input:** Enter a public article URL in the web interface.
-- **Main-content extraction:** A dependency-free heuristic extractor prioritizes semantic article/main blocks and content-like containers while removing common navigation, advertising and page-chrome elements.
-- **Article metadata:** Extracts a page title, publisher/site name, author, publication date and description/excerpt when those fields are present.
-- **Server-side summarization flow:** A Genkit flow validates the URL, retrieves the article using the SSRF-hardened fetch layer, and invokes the configured Gemini model.
-- **Structured result:** Returns article metadata together with the generated summary.
-- **Copy summary:** Copy the generated summary from the result card.
-- **Loading and error feedback:** The interface shows an extraction/loading state and displays a toast when retrieval or summarization fails.
+- **Secure article retrieval:** Server-side URL validation, public-IP checks, DNS pinning, redirect revalidation, response limits, and request timeouts.
+- **Main-content extraction:** A dependency-free heuristic extractor prioritizes semantic article/main blocks and content-like containers while removing common page chrome.
+- **Article metadata:** Extracts title, publisher/site name, author, publication date, and description/excerpt when available.
+- **Source-linked factual takeaways:** Each generated factual key point includes one or more 1-based paragraph references from the extracted article.
+- **Separate AI interpretation:** Context and implications are presented separately from article-reported facts and carry their own paragraph references.
+- **Transparent grounding indicator:** A deterministic indicator reports evidence coverage, paragraph-reference validity, summary structure, and metadata availability. It is explicitly not a factual-accuracy score.
+- **Source reference and copy action:** The result links to the original publisher page and copies key points together with their paragraph references.
+- **Evaluation pack:** Five curated publisher articles, paraphrased reference facts, a results template, a documented review rubric, and a dependency-free scoring script.
 
 ## How it works
 
 ```mermaid
 flowchart TD
-    A["User enters an article URL"] --> B["Next.js page"]
-    B --> C["summarizeArticle server flow"]
+    A["User enters a public article URL"] --> B["Next.js page"]
+    B --> C["Genkit summarization flow"]
     C --> D["Zod URL validation"]
-    D --> E["URL and hostname policy checks"]
-    E --> F["Resolve DNS and reject non-public IPs"]
-    F --> G["Connect to validated IP"]
-    G --> H["Revalidate each redirect"]
-    H --> I["Bounded HTTP response"]
-    I --> J["Extract title, author, date and publisher"]
-    J --> K["Score article/main/content containers"]
-    K --> L["Remove common page chrome and normalize text"]
-    L --> M["Genkit prompt with untrusted article content"]
-    M --> N["Google Gemini 2.0 Flash"]
-    N --> O["Structured summary and article metadata"]
-    O --> P["Display article card and key takeaways"]
-    P --> Q["Copy summary or open source article"]
+    D --> E["SSRF-hardened URL and DNS policy"]
+    E --> F["Pinned public-IP HTTP request"]
+    F --> G["Redirect revalidation and bounded response"]
+    G --> H["Extract publisher metadata and article paragraphs"]
+    H --> I["Number extracted paragraphs P1 to Pn"]
+    I --> J["Gemini creates reported facts and separate interpretation"]
+    J --> K["Validate paragraph references"]
+    K --> L["Calculate source-grounding indicators"]
+    L --> M["Display facts, interpretation, metadata and source"]
+    M --> N["Copy summary with references"]
 ```
 
 ### Implementation details
 
 - The UI is implemented in `src/app/page.tsx`.
-- The summarization flow, SSRF-hardened fetch layer, metadata extraction and main-content heuristics are in `src/ai/flows/summarize-article.ts`.
-- The result schema returns the summary plus title, publisher, author, publication date, excerpt and final source URL.
-- The interface displaying article metadata and summary is in `src/app/page.tsx`.
+- The summarization flow, SSRF-hardened fetch layer, heuristic extraction, paragraph numbering, and reference validation are in `src/ai/flows/summarize-article.ts`.
+- The structured output contains factual key points, separate contextual interpretations, article metadata, a source reference, and grounding indicators.
+- The interface displaying source-linked results is in `src/app/page.tsx`.
 - Genkit is configured in `src/ai/ai-instance.ts`.
 - The configured model identifier is `googleai/gemini-2.0-flash`.
-- The summarization prompt asks for up to five distinct points and a maximum of 1,000 words.
+- The factual summary contains up to five key points, each required to reference one or more extracted article paragraphs.
+- Contextual interpretations are separately labelled and are not presented as direct article statements.
+
+## Source references and quality indicators
+
+Each factual key point includes one or more paragraph IDs (for example, `P2` or `P5`) that refer to numbered paragraphs from the extracted article. The source URL is displayed with the result so readers can open the publisher's original report.
+
+The application keeps two output categories separate:
+
+- **What the article reports:** factual takeaways that must cite extracted paragraph IDs.
+- **AI interpretation:** contextual implications generated by the model, explicitly labelled as interpretation and separately paragraph-referenced.
+
+The **source-grounding indicator** is calculated from key-point evidence coverage, paragraph-reference validity, and summary structure. Metadata availability is shown separately. This indicator does not assess entailment, factual accuracy, bias, completeness, or whether a cited paragraph fully supports a claim.
+
+## Evaluation framework
+
+The `evaluation/` directory contains five manually selected public publisher articles and paraphrased reference-fact checklists. The initial reference facts are AI-assisted and have not been independently human-validated. The repository does not claim a human-reviewed or gold-standard benchmark.
+
+The evaluator uses token overlap as a coarse screening signal and reports paragraph-ID integrity and metadata availability. These metrics are not a factual-accuracy score.
+
+Prepare a results file from saved NewsDigest responses using `evaluation/results.template.json`, then run:
+
+```bash
+npm run evaluate:summaries
+```
+
+The scoring methodology, annotation provenance, article list, input structure, and manual-review rubric are documented in [evaluation/README.md](evaluation/README.md).
 
 ## Technology stack
 
@@ -132,11 +156,12 @@ The following points describe the current implementation, not planned or assumed
 3. **Metadata availability:** Title, publisher, author, publication date, and description are collected from common Open Graph/meta tags, JSON-LD fields, and basic HTML fallbacks. These values are optional and may be absent, stale, or incorrect on the source page.
 4. **Server-side URL fetching:** The fetch layer accepts only HTTP/HTTPS URLs on their standard ports, rejects embedded credentials and local/internal hostnames, resolves DNS records, rejects private/reserved/non-global addresses, and connects to a validated IP address while preserving the original Host header and TLS hostname verification. It follows redirects manually, revalidates each destination, limits redirects to three, blocks HTTPS-to-HTTP downgrades, accepts only HTML/XHTML/plain-text responses, caps response bodies at 2 MiB, and applies DNS/request timeouts. These controls are defense-in-depth, not a substitute for security testing, infrastructure-level egress restrictions, or independent review.
 5. **Destination policy trade-off:** Custom ports are deliberately rejected. DNS hostnames that return even one non-public address are rejected. Some legitimate publishers, networks, or unusual hosting setups may therefore be unsupported.
-6. **Summary verification:** The model-generated summary can omit context or make mistakes. Users should verify important claims against the original article. The current output does not include source citations or quote-level traceability.
-7. **Prompt limits:** The five-point and 1,000-word limits are prompt instructions, not hard post-generation validation constraints.
-8. **Prompt injection:** Retrieved article text and metadata are explicitly treated as untrusted source material in the prompt. This is a mitigation, not a guarantee that prompt injection will fail.
-9. **Error handling:** Retrieval and extraction failures throw errors instead of being passed to the model as article text. The UI displays an error toast, but there is not yet a structured error taxonomy.
-10. **No evaluation claim:** The repository does not currently provide a benchmark dataset, automated extraction-quality evaluation, or measured summary-accuracy score.
+6. **Summary verification:** The model-generated summary can omit context or make mistakes. Paragraph references identify locations in the extracted text but do not prove that a cited paragraph entails the generated claim. Readers should verify important details against the original article.
+7. **Grounding indicator scope:** The indicator measures reference coverage, paragraph-ID validity, and structure only. It does not establish truth, entailment, completeness, neutrality, or summary accuracy.
+8. **Prompt limits:** The model is asked for three to five factual takeaways and up to three interpretations. Output schema limits the number of items, but the content still requires source review.
+9. **Prompt injection:** Retrieved article text and metadata are treated as untrusted source material in the prompt. This is a mitigation, not a guarantee that prompt injection will fail.
+10. **Evaluation provenance:** The initial five-article reference-fact set is AI-assisted and not independently human-validated. The evaluator's lexical overlap measures are screening proxies, not semantic or factual accuracy metrics.
+11. **Error handling:** Retrieval and extraction failures throw errors instead of being passed to the model as article text. The UI displays an error toast, but there is not yet a structured error taxonomy.
 
 ## Repository structure
 
@@ -144,6 +169,13 @@ The following points describe the current implementation, not planned or assumed
 .
 ├── docs/
 │   └── blueprint.md
+├── evaluation/
+│   ├── cases.json
+│   ├── README.md
+│   ├── example-result.schema.json
+│   └── results.template.json
+├── scripts/
+│   └── evaluate-summaries.mjs
 ├── src/
 │   ├── ai/
 │   │   ├── flows/
