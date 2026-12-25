@@ -1,0 +1,25 @@
+{
+  "results": [
+    {
+      "caseId": "replace-with-a-case-id-from-cases.json",
+      "article": {
+        "title": "",
+        "siteName": "",
+        "author": "",
+        "publishedAt": "",
+        "sourceUrl": "",
+        "paragraphCount": 0
+      },
+      "keyPoints": [
+        {
+          "claim": "",
+          "sourceParagraphIds": []
+        }
+      ],
+      "contextualAnalysis": [],
+      "quality": {
+        "score": 0
+      }
+    }
+  ]
+}
