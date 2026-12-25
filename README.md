@@ -65,7 +65,7 @@ The evaluator uses token overlap as a coarse screening signal and reports paragr
 Prepare a results file from saved NewsDigest responses using `evaluation/results.template.json`, then run:
 
 ```bash
-npm run evaluate:summaries
+npm run evaluate:summaries -- evaluation/results.json
 ```
 
 The scoring methodology, annotation provenance, article list, input structure, and manual-review rubric are documented in [evaluation/README.md](evaluation/README.md).
