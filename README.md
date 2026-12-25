@@ -2,7 +2,7 @@
 
 **NewsDigest** is a small AI-assisted news article summarizer. A user supplies an article URL, the application retrieves the page from the server-side Genkit flow, asks Google Gemini to produce a concise set of key points, and displays the result with a copy-to-clipboard action.
 
-> **Project status:** Educational prototype. The current URL-fetching implementation is intentionally simple and should not be exposed as a public, untrusted URL-fetching service until the SSRF and content-extraction limitations below have been addressed.
+> **Project status:** Educational prototype. The server-side fetch now includes destination validation, DNS pinning, redirect revalidation, timeouts, and response-size limits. These controls still need dedicated security tests and independent review before the application is exposed as a public URL-fetching service.
 
 ## Features implemented
 
@@ -19,14 +19,17 @@ flowchart TD
     A["User enters an article URL"] --> B["Next.js page"]
     B --> C["summarizeArticle server flow"]
     C --> D["Zod URL validation"]
-    D --> E["getArticleContent tool"]
-    E --> F["Server-side HTTP fetch"]
-    F --> G["First 1,000 whitespace-separated tokens"]
-    G --> H["Genkit prompt"]
-    H --> I["Google Gemini 2.0 Flash"]
-    I --> J["Summary response"]
-    J --> K["Display summary in the UI"]
-    K --> L["Copy to clipboard"]
+    D --> E["URL and hostname policy checks"]
+    E --> F["Resolve DNS and reject non-public IPs"]
+    F --> G["Connect to validated IP"]
+    G --> H["Revalidate each redirect"]
+    H --> I["Bounded HTTP response"]
+    I --> J["First 1,000 whitespace-separated tokens"]
+    J --> K["Genkit prompt"]
+    K --> L["Google Gemini 2.0 Flash"]
+    L --> M["Summary response"]
+    M --> N["Display summary in the UI"]
+    N --> O["Copy to clipboard"]
 ```
 
 ### Implementation details
@@ -119,11 +122,14 @@ npm run start
 The following points describe the current implementation, not planned or assumed capabilities.
 
 1. **Basic content extraction:** The fetch tool reads the raw HTTP response body and takes the first 1,000 whitespace-separated tokens. It does not use an article-readability parser, remove HTML markup, extract the article's main content, or handle paywalls.
-2. **Server-side URL fetching:** The server fetches a URL supplied by the user. Zod's `url()` validation checks URL syntax, but the implementation does not restrict destinations, resolve and block private or loopback IP ranges, validate redirect destinations, or apply an explicit response-size and timeout policy. This creates a server-side request forgery (SSRF) risk. Do not deploy this flow as a public service until destination allowlisting/blocking, redirect revalidation, response-size limits, timeouts, and safe content-type handling are implemented.
-3. **Summary verification:** The model-generated summary can omit context or make mistakes. Users should verify important claims against the original article. The current output does not include source citations or quote-level traceability.
-4. **Prompt limits:** The five-point and 1,000-word limits are prompt instructions, not hard post-generation validation constraints.
-5. **Error handling:** The fetch tool converts fetch failures into an error string that is passed to the summarization prompt, rather than returning a typed retrieval failure to the UI.
-6. **No evaluation claim:** The repository does not currently provide a benchmark dataset, automated quality evaluation, or measured summary-accuracy score.
+2. **Server-side URL fetching:** The fetch layer accepts only HTTP/HTTPS URLs on their standard ports, rejects embedded credentials and local/internal hostnames, resolves DNS records, rejects private/reserved/non-global addresses, and connects to a validated IP address while preserving the original Host header and TLS hostname verification. This reduces DNS-rebinding exposure. It follows redirects manually, revalidates each destination, limits redirects to three, blocks HTTPS-to-HTTP downgrades, accepts only HTML/XHTML/plain-text responses, caps response bodies at 2 MiB, and applies DNS/request timeouts. This is defense-in-depth, not a substitute for a dedicated security test suite, infrastructure-level egress restrictions, or independent review.
+3. **Destination policy trade-off:** Custom ports are deliberately rejected. DNS hostnames that return even one non-public address are rejected. Some legitimate publishers, networks, or unusual hosting setups may therefore be unsupported.
+4. **Content extraction:** The fetcher still reads the raw HTTP response body and takes the first 1,000 whitespace-separated tokens. It does not use an article-readability parser or extract the main article body. HTML markup, navigation text, or unrelated page content may reach the model.
+5. **Summary verification:** The model-generated summary can omit context or make mistakes. Users should verify important claims against the original article. The current output does not include source citations or quote-level traceability.
+6. **Prompt limits:** The five-point and 1,000-word limits are prompt instructions, not hard post-generation validation constraints.
+7. **Prompt injection:** Retrieved article text is explicitly treated as untrusted source material in the prompt. This is a mitigation, not a guarantee that prompt injection will fail.
+8. **Error handling:** Retrieval failures now throw an error rather than being passed to the model as article text. The UI displays a toast, but there is not yet a structured error taxonomy.
+9. **No evaluation claim:** The repository does not currently provide a benchmark dataset, automated quality evaluation, or measured summary-accuracy score.
 
 ## Repository structure
 
