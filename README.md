@@ -6,11 +6,13 @@
 
 ## Features implemented
 
-- **Article URL input:** Enter a URL in the web interface.
-- **Server-side summarization flow:** A Genkit flow validates the input URL with a Zod URL schema and invokes the configured Gemini model.
-- **Concise output:** The prompt asks the model to return no more than five key points.
-- **Copy summary:** Copy the generated summary from the result field.
-- **Loading and error feedback:** The interface displays a loading state and shows a toast when the summarization call fails.
+- **Article URL input:** Enter a public article URL in the web interface.
+- **Main-content extraction:** A dependency-free heuristic extractor prioritizes semantic article/main blocks and content-like containers while removing common navigation, advertising and page-chrome elements.
+- **Article metadata:** Extracts a page title, publisher/site name, author, publication date and description/excerpt when those fields are present.
+- **Server-side summarization flow:** A Genkit flow validates the URL, retrieves the article using the SSRF-hardened fetch layer, and invokes the configured Gemini model.
+- **Structured result:** Returns article metadata together with the generated summary.
+- **Copy summary:** Copy the generated summary from the result card.
+- **Loading and error feedback:** The interface shows an extraction/loading state and displays a toast when retrieval or summarization fails.
 
 ## How it works
 
@@ -24,18 +26,22 @@ flowchart TD
     F --> G["Connect to validated IP"]
     G --> H["Revalidate each redirect"]
     H --> I["Bounded HTTP response"]
-    I --> J["First 1,000 whitespace-separated tokens"]
-    J --> K["Genkit prompt"]
-    K --> L["Google Gemini 2.0 Flash"]
-    L --> M["Summary response"]
-    M --> N["Display summary in the UI"]
-    N --> O["Copy to clipboard"]
+    I --> J["Extract title, author, date and publisher"]
+    J --> K["Score article/main/content containers"]
+    K --> L["Remove common page chrome and normalize text"]
+    L --> M["Genkit prompt with untrusted article content"]
+    M --> N["Google Gemini 2.0 Flash"]
+    N --> O["Structured summary and article metadata"]
+    O --> P["Display article card and key takeaways"]
+    P --> Q["Copy summary or open source article"]
 ```
 
 ### Implementation details
 
 - The UI is implemented in `src/app/page.tsx`.
-- The summarization flow and URL-fetch tool are in `src/ai/flows/summarize-article.ts`.
+- The summarization flow, SSRF-hardened fetch layer, metadata extraction and main-content heuristics are in `src/ai/flows/summarize-article.ts`.
+- The result schema returns the summary plus title, publisher, author, publication date, excerpt and final source URL.
+- The interface displaying article metadata and summary is in `src/app/page.tsx`.
 - Genkit is configured in `src/ai/ai-instance.ts`.
 - The configured model identifier is `googleai/gemini-2.0-flash`.
 - The summarization prompt asks for up to five distinct points and a maximum of 1,000 words.
@@ -121,15 +127,16 @@ npm run start
 
 The following points describe the current implementation, not planned or assumed capabilities.
 
-1. **Basic content extraction:** The fetch tool reads the raw HTTP response body and takes the first 1,000 whitespace-separated tokens. It does not use an article-readability parser, remove HTML markup, extract the article's main content, or handle paywalls.
-2. **Server-side URL fetching:** The fetch layer accepts only HTTP/HTTPS URLs on their standard ports, rejects embedded credentials and local/internal hostnames, resolves DNS records, rejects private/reserved/non-global addresses, and connects to a validated IP address while preserving the original Host header and TLS hostname verification. This reduces DNS-rebinding exposure. It follows redirects manually, revalidates each destination, limits redirects to three, blocks HTTPS-to-HTTP downgrades, accepts only HTML/XHTML/plain-text responses, caps response bodies at 2 MiB, and applies DNS/request timeouts. This is defense-in-depth, not a substitute for a dedicated security test suite, infrastructure-level egress restrictions, or independent review.
-3. **Destination policy trade-off:** Custom ports are deliberately rejected. DNS hostnames that return even one non-public address are rejected. Some legitimate publishers, networks, or unusual hosting setups may therefore be unsupported.
-4. **Content extraction:** The fetcher still reads the raw HTTP response body and takes the first 1,000 whitespace-separated tokens. It does not use an article-readability parser or extract the main article body. HTML markup, navigation text, or unrelated page content may reach the model.
-5. **Summary verification:** The model-generated summary can omit context or make mistakes. Users should verify important claims against the original article. The current output does not include source citations or quote-level traceability.
-6. **Prompt limits:** The five-point and 1,000-word limits are prompt instructions, not hard post-generation validation constraints.
-7. **Prompt injection:** Retrieved article text is explicitly treated as untrusted source material in the prompt. This is a mitigation, not a guarantee that prompt injection will fail.
-8. **Error handling:** Retrieval failures now throw an error rather than being passed to the model as article text. The UI displays a toast, but there is not yet a structured error taxonomy.
-9. **No evaluation claim:** The repository does not currently provide a benchmark dataset, automated quality evaluation, or measured summary-accuracy score.
+1. **Heuristic article extraction:** The application prioritizes semantic `<article>` and `<main>` elements, selected content-like containers, and paragraph fallbacks. It removes common page-chrome elements and scores candidate text by length, paragraph structure, and link density. This is a lightweight, dependency-free heuristic, not the Mozilla Readability engine or a publisher-specific parser.
+2. **Publisher variation:** Extraction quality depends on the HTML structure returned by the publisher. Highly irregular markup, JavaScript-rendered articles, paywalls, consent pages, and sites that return only a shell document may not yield usable article text. In those cases the application may show an extraction error or return incomplete text.
+3. **Metadata availability:** Title, publisher, author, publication date, and description are collected from common Open Graph/meta tags, JSON-LD fields, and basic HTML fallbacks. These values are optional and may be absent, stale, or incorrect on the source page.
+4. **Server-side URL fetching:** The fetch layer accepts only HTTP/HTTPS URLs on their standard ports, rejects embedded credentials and local/internal hostnames, resolves DNS records, rejects private/reserved/non-global addresses, and connects to a validated IP address while preserving the original Host header and TLS hostname verification. It follows redirects manually, revalidates each destination, limits redirects to three, blocks HTTPS-to-HTTP downgrades, accepts only HTML/XHTML/plain-text responses, caps response bodies at 2 MiB, and applies DNS/request timeouts. These controls are defense-in-depth, not a substitute for security testing, infrastructure-level egress restrictions, or independent review.
+5. **Destination policy trade-off:** Custom ports are deliberately rejected. DNS hostnames that return even one non-public address are rejected. Some legitimate publishers, networks, or unusual hosting setups may therefore be unsupported.
+6. **Summary verification:** The model-generated summary can omit context or make mistakes. Users should verify important claims against the original article. The current output does not include source citations or quote-level traceability.
+7. **Prompt limits:** The five-point and 1,000-word limits are prompt instructions, not hard post-generation validation constraints.
+8. **Prompt injection:** Retrieved article text and metadata are explicitly treated as untrusted source material in the prompt. This is a mitigation, not a guarantee that prompt injection will fail.
+9. **Error handling:** Retrieval and extraction failures throw errors instead of being passed to the model as article text. The UI displays an error toast, but there is not yet a structured error taxonomy.
+10. **No evaluation claim:** The repository does not currently provide a benchmark dataset, automated extraction-quality evaluation, or measured summary-accuracy score.
 
 ## Repository structure
 
