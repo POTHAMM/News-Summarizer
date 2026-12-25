@@ -36,7 +36,7 @@ Example structure is provided in `example-result.schema.json`.
 From the project root:
 
 ```bash
-node scripts/evaluate-summaries.mjs evaluation/results.json
+npm run evaluate:summaries -- evaluation/results.json
 ```
 
 The report is printed as JSON. It includes per-article indicators and aggregate values. Do not report these values as an accuracy score. Keep the input results and generated report together when recording an evaluation run.
